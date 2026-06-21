@@ -1,0 +1,1851 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Пиксельный Блокнот Pro · Альбомы & Визуализатор</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --red-dark: #5c0a0a;
+            --red: #b71c1c;
+            --red-mid: #d32f2f;
+            --red-bright: #f44336;
+            --red-light: #ff5252;
+            --red-glow: #ff6b6b;
+            --black-deep: #0a0a0a;
+            --black: #111111;
+            --black-light: #1a1a1a;
+            --gray-dark: #1f1f1f;
+            --gray-mid: #2c2c2c;
+            --gray: #3a3a3a;
+            --gray-light: #555555;
+            --gray-lighter: #777777;
+            --gray-border: #444444;
+            --text-primary: #c8c8c8;
+            --text-bright: #e0e0e0;
+            --text-red: #ff6b6b;
+            --pixel-size: 3px;
+            --shadow-pixel: 4px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--black-deep);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Press Start 2P', 'Courier New', monospace;
+            padding: 20px;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            position: relative;
+            overflow-x: hidden;
+            background-image: linear-gradient(rgba(255, 50, 50, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 50, 50, 0.02) 1px, transparent 1px);
+            background-size: 8px 8px;
+        }
+
+        /* ─── ВИЗУАЛИЗАТОР НА ФОНЕ ─── */
+        .visualizer-bg {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 120px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 3px;
+            padding: 0 20px;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.5;
+        }
+        .visualizer-bar {
+            width: 8px;
+            background: var(--red-dark);
+            box-shadow: 0 0 6px rgba(255, 50, 50, 0.3);
+            transition: height 0.08s ease;
+            image-rendering: pixelated;
+            min-height: 2px;
+            border-top: 2px solid var(--red);
+        }
+        .visualizer-bar.active {
+            background: var(--red-bright);
+            box-shadow: 0 0 14px rgba(255, 80, 80, 0.7);
+        }
+
+        .main-container {
+            width: 100%;
+            max-width: 820px;
+            background: var(--black-light);
+            border: var(--pixel-size) solid var(--gray-border);
+            box-shadow: var(--shadow-pixel) var(--shadow-pixel) 0 var(--black-deep),
+                8px 8px 0 #000000, 0 0 0 2px var(--gray-dark), 0 0 40px rgba(180, 20, 20, 0.25), 0 0 80px rgba(0, 0, 0, 0.7);
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 580px;
+            clip-path: polygon(0px 6px, 2px 6px, 2px 4px, 4px 4px, 4px 2px, 6px 2px, 6px 0px,
+                    calc(100% - 6px) 0px, calc(100% - 6px) 2px, calc(100% - 4px) 2px, calc(100% - 4px) 4px,
+                    calc(100% - 2px) 4px, calc(100% - 2px) 6px, 100% 6px,
+                    100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 4px),
+                    calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px),
+                    calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 4px calc(100% - 2px), 4px calc(100% - 4px),
+                    2px calc(100% - 4px), 2px calc(100% - 6px), 0px calc(100% - 6px));
+        }
+        .main-container::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: 10px;
+            right: 10px;
+            height: 2px;
+            background: repeating-linear-gradient(90deg, var(--red-bright) 0px, var(--red-bright) 6px, var(--red-dark) 6px,
+                    var(--red-dark) 8px, var(--red) 8px, var(--red) 14px, var(--black) 14px, var(--black) 16px);
+            z-index: 10;
+            image-rendering: pixelated;
+        }
+        .typing-flash {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+            background: radial-gradient(circle at center, rgba(255, 50, 50, 0.06) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.08s ease-out;
+        }
+        .typing-flash.active {
+            opacity: 1;
+            transition: opacity 0s;
+        }
+
+        .header {
+            background: linear-gradient(180deg, #1c0c0c 0%, #140808 30%, #0f0505 60%, #0a0303 100%);
+            padding: 16px 20px 12px;
+            border-bottom: 4px solid var(--red-dark);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            box-shadow: inset 0 -8px 16px rgba(0, 0, 0, 0.6);
+            z-index: 5;
+        }
+        .header::after {
+            content: '';
+            position: absolute;
+            bottom: -6px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--red-bright);
+            box-shadow: 0 0 8px var(--red-glow);
+            opacity: 0.6;
+        }
+        .header-title-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .pixel-icon {
+            width: 36px;
+            height: 36px;
+            border: 3px solid var(--gray-light);
+            box-shadow: 3px 3px 0 var(--black-deep), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            background: linear-gradient(180deg, #2a2a2a 0%, #1a1a1a 40%, #2a2a2a 40%, #2a2a2a 44%, #1a1a1a 44%, #1a1a1a 84%, #2a2a2a 84%, #2a2a2a 88%, #1a1a1a 88%, #1a1a1a 100%);
+        }
+        .pixel-icon::after {
+            content: '📝';
+            font-size: 16px;
+            text-shadow: 0 0 6px rgba(255, 80, 80, 0.5);
+        }
+        .header-title {
+            font-size: 13px;
+            color: var(--text-bright);
+            text-shadow: 2px 2px 0 #000, 0 0 10px rgba(255, 60, 60, 0.5);
+            letter-spacing: 1px;
+            line-height: 1.4;
+        }
+        .red-accent {
+            color: var(--red-bright);
+            text-shadow: 2px 2px 0 #000, 0 0 16px rgba(255, 50, 50, 0.8);
+        }
+        .header-buttons {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 10px;
+            padding: 10px 16px;
+            border: 3px solid;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.08s steps(1);
+            image-rendering: pixelated;
+            outline: none;
+            white-space: nowrap;
+            user-select: none;
+        }
+        .btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 1px 1px 0 #000 !important;
+        }
+        .btn-back {
+            background: linear-gradient(180deg, #3a3a3a 0%, #1f1f1f 40%, #151515 100%);
+            color: var(--text-bright);
+            border-color: #555 #333 #222 #444;
+            box-shadow: 4px 4px 0 #000, 0 0 0 1px var(--gray-lighter);
+            text-shadow: 1px 1px 0 #000;
+        }
+        .btn-back:hover {
+            background: linear-gradient(180deg, #4a4a4a 0%, #2a2a2a 40%, #1f1f1f 100%);
+            border-color: #777 #444 #333 #555;
+        }
+        .btn-back::before {
+            content: '◀ ';
+            font-size: 9px;
+        }
+        .btn-create {
+            background: linear-gradient(180deg, #e53935 0%, #b71c1c 30%, #7f0000 70%, #5c0000 100%);
+            color: #fff;
+            border-color: #ff5252 #8b0000 #4a0000 #c62828;
+            box-shadow: 4px 4px 0 #000, 0 0 0 1px #ff6b6b;
+            text-shadow: 1px 1px 0 #3a0000;
+            animation: btn-glow 2s steps(1) infinite;
+        }
+        @keyframes btn-glow {
+            0%,
+            100% {
+                box-shadow: 4px 4px 0 #000, 0 0 0 1px #ff6b6b, 0 0 8px rgba(255, 50, 50, 0.4);
+            }
+            50% {
+                box-shadow: 4px 4px 0 #000, 0 0 0 1px #ff6b6b, 0 0 16px rgba(255, 50, 50, 0.7);
+            }
+        }
+        .btn-create:hover {
+            background: linear-gradient(180deg, #ff5252 0%, #d32f2f 30%, #9a0000 70%, #6d0000 100%);
+            border-color: #ff8a80 #9a0000 #5c0000 #e53935;
+            box-shadow: 4px 4px 0 #000, 0 0 0 1px #ff8a80, 0 0 20px rgba(255, 60, 60, 0.8);
+        }
+        .btn-create:disabled {
+            background: #555 !important;
+            color: #777 !important;
+            border-color: #555 #333 #222 #444 !important;
+            cursor: not-allowed;
+            animation: none;
+            box-shadow: 2px 2px 0 #000 !important;
+        }
+        .btn-music {
+            background: linear-gradient(180deg, #6d1a1a 0%, #3d0a0a 40%, #1a0505 100%);
+            color: #fff;
+            border-color: #ff5252 #4a0000 #3a0000 #b71c1c;
+            box-shadow: 4px 4px 0 #000, 0 0 0 1px #ff6b6b;
+            text-shadow: 1px 1px 0 #3a0000;
+        }
+        .btn-music:hover {
+            background: linear-gradient(180deg, #8d2a2a 0%, #5d1515 40%, #2a0a0a 100%);
+            box-shadow: 4px 4px 0 #000, 0 0 0 1px #ff8a80, 0 0 16px rgba(255, 60, 60, 0.6);
+        }
+        .btn-export {
+            background: linear-gradient(180deg, #1a4a1a 0%, #0a2d0a 40%, #051a05 100%);
+            color: #fff;
+            border-color: #4a4 #1a3a1a #0a1a0a #2a5a2a;
+            box-shadow: 4px 4px 0 #000, 0 0 0 1px #5a5;
+            text-shadow: 1px 1px 0 #0a1a0a;
+        }
+        .btn-export:hover {
+            background: linear-gradient(180deg, #2a5a2a 0%, #1a3a1a 40%, #0a2a0a 100%);
+            box-shadow: 4px 4px 0 #000, 0 0 0 1px #7a7, 0 0 12px rgba(50, 200, 50, 0.4);
+        }
+        .btn-stats {
+            background: linear-gradient(180deg, #1a1a4a 0%, #0a0a2d 40%, #05051a 100%);
+            color: #fff;
+            border-color: #44a #1a1a3a #0a0a1a #2a2a5a;
+            box-shadow: 4px 4px 0 #000, 0 0 0 1px #55a;
+            text-shadow: 1px 1px 0 #0a0a1a;
+        }
+        .btn-stats:hover {
+            background: linear-gradient(180deg, #2a2a5a 0%, #1a1a3a 40%, #0a0a2a 100%);
+            box-shadow: 4px 4px 0 #000, 0 0 0 1px #77a, 0 0 12px rgba(50, 50, 200, 0.4);
+        }
+
+        .tab-bar-container {
+            background: var(--gray-dark);
+            border-bottom: 3px solid #2a0505;
+            padding: 6px 8px 0;
+            display: flex;
+            align-items: flex-end;
+            gap: 3px;
+            flex-wrap: wrap;
+            min-height: 48px;
+            box-shadow: inset 0 -4px 8px rgba(0, 0, 0, 0.5);
+            position: relative;
+            z-index: 5;
+        }
+        .tab-bar-container::after {
+            content: '';
+            position: absolute;
+            bottom: -3px;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent 0%, var(--red-dark) 20%, var(--red) 50%, var(--red-dark) 80%, transparent 100%);
+            opacity: 0.5;
+        }
+        .tab {
+            font-size: 8px;
+            padding: 8px 14px;
+            background: linear-gradient(180deg, #2a2a2a 0%, #1a1a1a 60%, #111 100%);
+            color: #999;
+            border: 3px solid #333;
+            border-bottom: none;
+            cursor: pointer;
+            transition: all 0.06s steps(1);
+            text-shadow: 1px 1px 0 #000;
+            white-space: nowrap;
+            max-width: 140px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            box-shadow: 0 -2px 0 #000;
+            letter-spacing: 0.5px;
+            user-select: none;
+            flex-shrink: 0;
+        }
+        .tab:hover {
+            background: linear-gradient(180deg, #3a3a3a 0%, #252525 60%, #1a1a1a 100%);
+            color: #ccc;
+            border-color: #555;
+        }
+        .tab.active {
+            background: linear-gradient(180deg, #4a1515 0%, #2d0a0a 40%, #1a0505 100%);
+            color: #fff;
+            border-color: var(--red) var(--red-dark) transparent var(--red-dark);
+            box-shadow: 0 -2px 0 #000, 0 0 12px rgba(255, 40, 40, 0.4);
+            z-index: 2;
+            padding-bottom: 10px;
+            margin-bottom: -2px;
+        }
+        .tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 4px;
+            right: 4px;
+            height: 2px;
+            background: #1a0505;
+        }
+        .tab .tab-delete {
+            margin-left: 6px;
+            font-size: 9px;
+            color: #777;
+            cursor: pointer;
+            padding: 0 3px;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+        }
+        .tab .tab-delete:hover {
+            color: #f44;
+        }
+
+        .content-area {
+            flex: 1;
+            padding: 16px;
+            background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 19px, rgba(255, 30, 30, 0.015) 19px, rgba(255, 30, 30, 0.015) 20px), var(--black-light);
+            box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+        .content-area.empty-state {
+            align-items: center;
+            justify-content: center;
+        }
+        .empty-state-message {
+            font-size: 10px;
+            color: #444;
+            text-align: center;
+            text-shadow: 1px 1px 0 #000;
+            line-height: 2;
+        }
+        .textarea-wrapper {
+            flex: 1;
+            display: flex;
+        }
+        .pixel-textarea {
+            width: 100%;
+            flex: 1;
+            background: #0d0d0d;
+            color: #d4d4d4;
+            border: 3px solid #333;
+            box-shadow: inset 3px 3px 0 rgba(0, 0, 0, 0.6), inset -2px -2px 0 rgba(255, 255, 255, 0.02), 0 0 0 1px #000;
+            padding: 14px 16px;
+            font-family: 'Courier New', 'Consolas', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            resize: none;
+            outline: none;
+            caret-color: #ff5252;
+            letter-spacing: 0.5px;
+            transition: box-shadow 0.15s ease;
+            scroll-behavior: smooth;
+        }
+        .pixel-textarea:focus {
+            border-color: var(--red);
+            box-shadow: inset 3px 3px 0 rgba(0, 0, 0, 0.6), inset -2px -2px 0 rgba(255, 255, 255, 0.02), 0 0 0 1px #000, 0 0 16px rgba(200, 30, 30, 0.3);
+        }
+        .pixel-textarea.typing-glow {
+            box-shadow: inset 0 0 20px rgba(255, 50, 50, 0.25), 0 0 0 1px #000, 0 0 16px rgba(200, 30, 30, 0.3);
+            transition: box-shadow 0.12s ease-out;
+        }
+        .pixel-textarea::placeholder {
+            color: #444;
+        }
+
+        .status-bar {
+            background: #0a0a0a;
+            border-top: 3px solid #1a1a1a;
+            padding: 8px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 7px;
+            color: #555;
+            letter-spacing: 1px;
+            text-shadow: 1px 1px 0 #000;
+            flex-wrap: wrap;
+            gap: 8px;
+            box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.6);
+        }
+        .tab-count {
+            color: var(--text-red);
+        }
+        .status-dot {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            background: #3a3;
+            margin-right: 4px;
+        }
+
+        /* ─── МИНИ-ПЛЕЕР (УЛУЧШЕННЫЙ) ─── */
+        .mini-player {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--black-light);
+            border: 3px solid var(--red-dark);
+            box-shadow: 4px 4px 0 #000, 0 0 0 1px var(--gray-dark), 0 0 20px rgba(180, 20, 20, 0.3);
+            padding: 10px 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            z-index: 90;
+            font-family: 'Press Start 2P', monospace;
+            clip-path: polygon(0px 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0px, calc(100% - 4px) 0px, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0px calc(100% - 4px));
+            transition: all 0.1s;
+            user-select: none;
+            cursor: default;
+        }
+        .mini-player.playing {
+            border-color: var(--red-bright);
+            animation: music-glow 1.5s steps(2) infinite;
+        }
+        @keyframes music-glow {
+            0%,
+            100% {
+                box-shadow: 4px 4px 0 #000, 0 0 0 1px #ff6b6b, 0 0 24px rgba(255, 50, 50, 0.4);
+            }
+            50% {
+                box-shadow: 4px 4px 0 #000, 0 0 0 1px #ff8a80, 0 0 32px rgba(255, 60, 60, 0.6);
+            }
+        }
+        .mini-play-btn {
+            font-size: 14px;
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(180deg, #3a3a3a 0%, #1f1f1f 50%, #151515 100%);
+            color: var(--red-bright);
+            border: 2px solid #555;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 2px 2px 0 #000;
+            flex-shrink: 0;
+        }
+        .mini-play-btn:hover {
+            background: linear-gradient(180deg, #4a4a4a 0%, #2a2a2a 50%, #1f1f1f 100%);
+        }
+        .mini-info {
+            font-size: 6px;
+            color: #888;
+            line-height: 1.5;
+            min-width: 100px;
+        }
+        .mini-info .mini-title {
+            color: #ddd;
+            font-size: 7px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 140px;
+        }
+        .mini-volume {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .mini-volume input[type="range"] {
+            -webkit-appearance: none;
+            width: 60px;
+            height: 6px;
+            background: #222;
+            border: 1px solid #555;
+            outline: none;
+            image-rendering: pixelated;
+            cursor: pointer;
+        }
+        .mini-volume input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 12px;
+            height: 12px;
+            background: var(--red-bright);
+            border: 2px solid #fff;
+            cursor: pointer;
+            box-shadow: 0 0 6px rgba(255, 50, 50, 0.6);
+        }
+        .mini-next-btn {
+            font-size: 10px;
+            width: 24px;
+            height: 24px;
+            background: #1a1a1a;
+            color: #aaa;
+            border: 2px solid #444;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 1px 1px 0 #000;
+            flex-shrink: 0;
+        }
+        .mini-next-btn:hover {
+            background: #2a2a2a;
+            color: #fff;
+            border-color: #888;
+        }
+
+        /* ─── МОДАЛЬНЫЕ ОКНА ─── */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: fade-in 0.1s steps(1);
+            overflow-y: auto;
+            padding: 20px;
+        }
+        @keyframes fade-in {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+        .modal-overlay.hidden {
+            display: none;
+        }
+        .modal-dialog-large {
+            background: var(--black-light);
+            border: 4px solid var(--gray-border);
+            box-shadow: 6px 6px 0 #000, 0 0 0 2px var(--gray-dark), 0 0 50px rgba(200, 30, 30, 0.4);
+            width: 95%;
+            max-width: 750px;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            clip-path: polygon(0px 5px, 3px 5px, 3px 3px, 5px 3px, 5px 0px, calc(100% - 5px) 0px, calc(100% - 5px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 5px, 100% 5px, 100% calc(100% - 5px), calc(100% - 3px) calc(100% - 5px), calc(100% - 3px) calc(100% - 3px), calc(100% - 5px) calc(100% - 3px), calc(100% - 5px) 100%, 5px 100%, 5px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 5px), 0px calc(100% - 5px));
+        }
+        .modal-header-large {
+            background: linear-gradient(180deg, #2d0a0a 0%, #1a0505 100%);
+            padding: 18px 24px;
+            border-bottom: 3px solid var(--red-dark);
+            font-size: 11px;
+            color: var(--text-bright);
+            text-shadow: 2px 2px 0 #000;
+            letter-spacing: 1px;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+            flex-shrink: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-body-large {
+            padding: 20px 24px;
+            background: var(--gray-dark);
+            overflow-y: auto;
+            flex: 1;
+            min-height: 250px;
+        }
+        .modal-body-large::-webkit-scrollbar {
+            width: 8px;
+        }
+        .modal-body-large::-webkit-scrollbar-track {
+            background: #1a1a1a;
+        }
+        .modal-body-large::-webkit-scrollbar-thumb {
+            background: #444;
+            border: 1px solid #333;
+        }
+
+        .albums-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 14px;
+        }
+        .album-card {
+            background: var(--black);
+            border: 3px solid #333;
+            padding: 14px;
+            cursor: pointer;
+            transition: all 0.08s;
+            text-align: center;
+            box-shadow: 3px 3px 0 #000;
+            min-height: 100px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .album-card:hover {
+            border-color: var(--red);
+            box-shadow: 3px 3px 0 #000, 0 0 16px rgba(200, 30, 30, 0.3);
+        }
+        .album-card .album-icon {
+            font-size: 36px;
+        }
+        .album-card .album-name {
+            font-size: 8px;
+            color: #ddd;
+            word-break: break-word;
+        }
+        .album-card .album-count {
+            font-size: 6px;
+            color: #777;
+        }
+        .album-card .album-delete {
+            font-size: 7px;
+            color: #600;
+            cursor: pointer;
+            padding: 2px 6px;
+            border: 1px solid #600;
+        }
+        .album-card .album-delete:hover {
+            color: #f44;
+            border-color: #f44;
+        }
+        .album-card.add-new {
+            border-style: dashed;
+            border-color: #444;
+            opacity: 0.6;
+        }
+        .album-card.add-new:hover {
+            border-color: var(--red-bright);
+            opacity: 1;
+        }
+
+        .track-item {
+            background: var(--black);
+            border: 2px solid #333;
+            padding: 10px 14px;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 2px 2px 0 #000;
+            cursor: pointer;
+            transition: all 0.06s;
+        }
+        .track-item:hover {
+            border-color: #555;
+        }
+        .track-item.playing-track {
+            border-color: var(--red) !important;
+            box-shadow: 2px 2px 0 #000, 0 0 16px rgba(255, 50, 50, 0.4) !important;
+            background: #1a0808;
+        }
+        .track-number {
+            font-size: 9px;
+            color: #666;
+            width: 30px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        .track-info {
+            flex: 1;
+            min-width: 0;
+        }
+        .track-title {
+            font-size: 8px;
+            color: #ddd;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .track-artist {
+            font-size: 6px;
+            color: #888;
+        }
+        .track-play-count {
+            font-size: 5px;
+            color: #555;
+        }
+        .track-actions {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .track-btn {
+            font-size: 6px;
+            padding: 4px 8px;
+            border: 2px solid #555;
+            background: #1a1a1a;
+            color: #aaa;
+            cursor: pointer;
+        }
+        .track-btn:hover {
+            background: #2a2a2a;
+            border-color: #888;
+            color: #fff;
+        }
+        .track-btn.play-btn {
+            border-color: var(--red-dark);
+            color: var(--red-light);
+        }
+        .track-btn.delete-btn {
+            border-color: #600;
+            color: #844;
+        }
+        .track-btn.delete-btn:hover {
+            background: #2a0a0a;
+            color: #f44;
+        }
+
+        .form-label {
+            font-size: 8px;
+            color: #aaa;
+            display: block;
+            margin-bottom: 6px;
+            text-shadow: 1px 1px 0 #000;
+        }
+        .form-input {
+            width: 100%;
+            padding: 12px 16px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            background: #0d0d0d;
+            color: #e0e0e0;
+            border: 3px solid #444;
+            box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.5);
+            outline: none;
+            caret-color: #ff5252;
+            transition: border-color 0.1s;
+            margin-bottom: 14px;
+        }
+        .form-input:focus {
+            border-color: var(--red);
+            box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.5), 0 0 10px rgba(200, 30, 30, 0.25);
+        }
+        .file-upload-area {
+            border: 3px dashed #444;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            background: #0d0d0d;
+            margin-bottom: 14px;
+        }
+        .file-upload-area:hover {
+            border-color: var(--red);
+            background: #120808;
+        }
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+        .btn-modal {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 9px;
+            padding: 12px 22px;
+            border: 3px solid;
+            cursor: pointer;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            transition: all 0.06s steps(1);
+        }
+        .btn-modal:active {
+            transform: translate(2px, 2px);
+            box-shadow: 1px 1px 0 #000 !important;
+        }
+        .btn-confirm {
+            background: linear-gradient(180deg, #c62828 0%, #8b0000 50%, #5c0000 100%);
+            color: #fff;
+            border-color: #ff5252 #6d0000 #3a0000 #b71c1c;
+            box-shadow: 3px 3px 0 #000;
+        }
+        .btn-confirm:hover {
+            background: linear-gradient(180deg, #e53935 0%, #a00000 50%, #6d0000 100%);
+            box-shadow: 3px 3px 0 #000, 0 0 12px rgba(255, 50, 50, 0.5);
+        }
+        .btn-cancel {
+            background: linear-gradient(180deg, #3a3a3a 0%, #1f1f1f 50%, #151515 100%);
+            color: #ccc;
+            border-color: #555 #222 #111 #444;
+            box-shadow: 3px 3px 0 #000;
+        }
+        .btn-cancel:hover {
+            background: linear-gradient(180deg, #4a4a4a 0%, #2a2a2a 50%, #1f1f1f 100%);
+        }
+        .back-link {
+            font-size: 7px;
+            color: #888;
+            cursor: pointer;
+            margin-bottom: 12px;
+            display: inline-block;
+        }
+        .back-link:hover {
+            color: #fff;
+        }
+        .hidden-file-input {
+            display: none;
+        }
+        .no-tracks {
+            font-size: 8px;
+            color: #555;
+            text-align: center;
+            padding: 30px;
+        }
+        .stat-row {
+            font-size: 7px;
+            color: #aaa;
+            padding: 6px 0;
+            border-bottom: 1px solid #222;
+            display: flex;
+            justify-content: space-between;
+        }
+        .stat-row .stat-val {
+            color: #ddd;
+        }
+        .stat-section {
+            margin-bottom: 16px;
+        }
+        .stat-section-title {
+            font-size: 9px;
+            color: var(--red-light);
+            margin-bottom: 8px;
+            text-shadow: 0 0 8px rgba(255, 50, 50, 0.3);
+        }
+
+        @media (max-width: 600px) {
+            .mini-player {
+                bottom: 10px;
+                right: 10px;
+                padding: 8px;
+                gap: 6px;
+            }
+            .mini-volume input[type="range"] {
+                width: 40px;
+            }
+            .mini-info .mini-title {
+                max-width: 80px;
+                font-size: 5px;
+            }
+            .modal-dialog-large {
+                max-width: 100%;
+                max-height: 90vh;
+            }
+            .modal-header-large {
+                font-size: 8px;
+                padding: 12px;
+            }
+            .modal-body-large {
+                padding: 12px;
+            }
+            .albums-grid {
+                grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+                gap: 8px;
+            }
+            .album-card {
+                padding: 10px;
+                min-height: 70px;
+            }
+            .album-card .album-name {
+                font-size: 6px;
+            }
+            .track-title {
+                font-size: 6px;
+            }
+            .header {
+                padding: 10px 12px;
+                gap: 6px;
+            }
+            .btn {
+                font-size: 7px;
+                padding: 6px 10px;
+            }
+            .visualizer-bg {
+                height: 60px;
+                gap: 1px;
+            }
+            .visualizer-bar {
+                width: 4px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ВИЗУАЛИЗАТОР ФОНА -->
+    <div class="visualizer-bg" id="visualizerBg"></div>
+
+    <div class="main-container" id="mainContainer">
+        <div class="typing-flash" id="typingFlash"></div>
+        <div class="header">
+            <div class="header-title-group">
+                <div class="pixel-icon"></div>
+                <span class="header-title"><span class="red-accent">ПИКСЕЛЬНЫЙ</span><br>БЛОКНОТ PRO</span>
+            </div>
+            <div class="header-buttons">
+                <button class="btn btn-back" id="btnBack">НАЗАД</button>
+                <button class="btn btn-create" id="btnCreate">СОЗДАТЬ+</button>
+                <button class="btn btn-export" id="btnExport" title="Экспорт текущей вкладки в TXT">📄 TXT</button>
+                <button class="btn btn-stats" id="btnStats" title="Статистика">📊</button>
+                <button class="btn btn-music" id="btnOpenMusic">🎵</button>
+            </div>
+        </div>
+
+        <div class="tab-bar-container" id="tabBar">
+            <span class="no-tabs-indicator">НЕТ ВКЛАДОК</span>
+        </div>
+
+        <div class="content-area empty-state" id="contentArea">
+            <div class="empty-state-message" id="emptyState">
+                <span style="font-size:28px;color:var(--red-dark);display:block;margin-bottom:10px;">[ + ]</span>
+                НАЖМИ <span style="color:#ff5252;">«СОЗДАТЬ+»</span><br>ЧТОБЫ НАЧАТЬ
+            </div>
+            <div class="textarea-wrapper hidden" id="textareaWrapper">
+                <textarea class="pixel-textarea" id="pixelTextarea" placeholder="Пиши здесь что угодно..."></textarea>
+            </div>
+        </div>
+
+        <div class="status-bar">
+            <span>ВКЛАДОК: <span class="tab-count" id="tabCount">0</span>/10</span>
+            <span id="saveStatus"><span class="status-dot"></span>СОХРАНЕНО</span>
+            <span id="activeTabName" style="color:#777;">—</span>
+            <span id="timeOnSite" style="color:#555;">⏱ 0м</span>
+        </div>
+    </div>
+
+    <!-- МИНИ-ПЛЕЕР -->
+    <div class="mini-player" id="miniPlayer">
+        <button class="mini-play-btn" id="miniPlayBtn">▶</button>
+        <div class="mini-info">
+            <div class="mini-title" id="miniTitle">—</div>
+            <div id="miniArtist" style="color:#666;">—</div>
+        </div>
+        <div class="mini-volume">
+            <span style="font-size:5px;color:#888;">🔈</span>
+            <input type="range" id="volumeSlider" min="0" max="100" value="70" title="Громкость">
+        </div>
+        <button class="mini-next-btn" id="miniNextBtn" title="Следующий трек">⏭</button>
+    </div>
+
+    <!-- МОДАЛЬНЫЕ ОКНА -->
+    <div class="modal-overlay hidden" id="musicModal">
+        <div class="modal-dialog-large">
+            <div class="modal-header-large"><span>🎵 МОИ АЛЬБОМЫ</span><button class="btn btn-cancel" id="btnCloseMusic" style="font-size:7px;padding:6px 12px;">×</button></div>
+            <div class="modal-body-large" id="musicModalBody"></div>
+        </div>
+    </div>
+    <div class="modal-overlay hidden" id="albumTracksModal">
+        <div class="modal-dialog-large">
+            <div class="modal-header-large" id="albumTracksHeader"><span>📀 АЛЬБОМ</span><button class="btn btn-cancel" id="btnCloseAlbumTracks" style="font-size:7px;padding:6px 12px;">×</button></div>
+            <div class="modal-body-large" id="albumTracksBody"></div>
+        </div>
+    </div>
+    <div class="modal-overlay hidden" id="trackEditModal">
+        <div class="modal-dialog-large">
+            <div class="modal-header-large" id="trackEditHeader"><span>🎶 ТРЕК</span><button class="btn btn-cancel" id="btnCloseTrackEdit" style="font-size:7px;padding:6px 12px;">×</button></div>
+            <div class="modal-body-large" id="trackEditBody"></div>
+        </div>
+    </div>
+    <div class="modal-overlay hidden" id="albumCreateModal">
+        <div class="modal-dialog-large">
+            <div class="modal-header-large"><span>📁 НОВЫЙ АЛЬБОМ</span><button class="btn btn-cancel" id="btnCloseAlbumCreate" style="font-size:7px;padding:6px 12px;">×</button></div>
+            <div class="modal-body-large">
+                <label class="form-label">НАЗВАНИЕ</label>
+                <input type="text" class="form-input" id="albumNameInput" placeholder="Мой альбом..." maxlength="30">
+                <div class="modal-buttons">
+                    <button class="btn-modal btn-cancel" id="btnCancelAlbum">ОТМЕНА</button>
+                    <button class="btn-modal btn-confirm" id="btnConfirmAlbum">СОЗДАТЬ</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-overlay hidden" id="statsModal">
+        <div class="modal-dialog-large">
+            <div class="modal-header-large"><span>📊 СТАТИСТИКА</span><button class="btn btn-cancel" id="btnCloseStats" style="font-size:7px;padding:6px 12px;">×</button></div>
+            <div class="modal-body-large" id="statsBody"></div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // ─── DOM ───
+            const tabBar = document.getElementById('tabBar');
+            const contentArea = document.getElementById('contentArea');
+            const emptyState = document.getElementById('emptyState');
+            const textareaWrapper = document.getElementById('textareaWrapper');
+            const pixelTextarea = document.getElementById('pixelTextarea');
+            const typingFlash = document.getElementById('typingFlash');
+            const btnCreate = document.getElementById('btnCreate');
+            const btnBack = document.getElementById('btnBack');
+            const btnExport = document.getElementById('btnExport');
+            const btnStats = document.getElementById('btnStats');
+            const btnOpenMusic = document.getElementById('btnOpenMusic');
+            const tabCountEl = document.getElementById('tabCount');
+            const saveStatusEl = document.getElementById('saveStatus');
+            const activeTabNameEl = document.getElementById('activeTabName');
+            const timeOnSiteEl = document.getElementById('timeOnSite');
+            const visualizerBg = document.getElementById('visualizerBg');
+
+            // Музыка DOM
+            const miniPlayer = document.getElementById('miniPlayer');
+            const miniPlayBtn = document.getElementById('miniPlayBtn');
+            const miniTitle = document.getElementById('miniTitle');
+            const miniArtist = document.getElementById('miniArtist');
+            const volumeSlider = document.getElementById('volumeSlider');
+            const miniNextBtn = document.getElementById('miniNextBtn');
+            const musicModal = document.getElementById('musicModal');
+            const musicModalBody = document.getElementById('musicModalBody');
+            const btnCloseMusic = document.getElementById('btnCloseMusic');
+            const albumTracksModal = document.getElementById('albumTracksModal');
+            const albumTracksHeader = document.getElementById('albumTracksHeader');
+            const albumTracksBody = document.getElementById('albumTracksBody');
+            const btnCloseAlbumTracks = document.getElementById('btnCloseAlbumTracks');
+            const trackEditModal = document.getElementById('trackEditModal');
+            const trackEditHeader = document.getElementById('trackEditHeader');
+            const trackEditBody = document.getElementById('trackEditBody');
+            const btnCloseTrackEdit = document.getElementById('btnCloseTrackEdit');
+            const albumCreateModal = document.getElementById('albumCreateModal');
+            const btnCloseAlbumCreate = document.getElementById('btnCloseAlbumCreate');
+            const albumNameInput = document.getElementById('albumNameInput');
+            const btnConfirmAlbum = document.getElementById('btnConfirmAlbum');
+            const btnCancelAlbum = document.getElementById('btnCancelAlbum');
+            const statsModal = document.getElementById('statsModal');
+            const statsBody = document.getElementById('statsBody');
+            const btnCloseStats = document.getElementById('btnCloseStats');
+
+            // ─── ДАННЫЕ ───
+            const STORAGE_KEY = 'pixel_notepad_pro_v4';
+            const MUSIC_STORAGE_KEY = 'pixel_music_albums_pro_v3';
+            const MAX_TABS = 10;
+            let tabs = [];
+            let activeTabIndex = -1;
+            let navigationHistory = [];
+            let saveTimeout = null;
+            let musicData = { albums: [] };
+            let nextAlbumId = 1;
+            let nextTrackId = 1;
+            let currentAudio = null;
+            let currentTrackId = null;
+            let currentAlbumId = null;
+            let isPlaying = false;
+            let currentViewAlbumId = null;
+            let siteEnterTime = Date.now();
+            let visualizerInterval = null;
+            let lastVisualizerUpdate = 0;
+
+            // ─── ПЕРЕНОС ДАННЫХ ИЗ СТАРЫХ ВЕРСИЙ ───
+            function migrateOldData() {
+                const oldKeys = ['pixel_notepad_enhanced', 'pixel_notepad_data_v3', 'pixel_notepad_data'];
+                const oldMusicKeys = ['pixel_music_albums_v2', 'pixel_notepad_music_url'];
+
+                // Перенос заметок
+                for (const key of oldKeys) {
+                    if (localStorage.getItem(key) && !localStorage.getItem(STORAGE_KEY)) {
+                        try {
+                            const old = JSON.parse(localStorage.getItem(key));
+                            if (old && old.tabs) {
+                                localStorage.setItem(STORAGE_KEY, JSON.stringify(old));
+                                console.log('✅ Данные заметок перенесены из:', key);
+                                break;
+                            }
+                        } catch (e) {}
+                    }
+                }
+
+                // Перенос музыки
+                for (const key of oldMusicKeys) {
+                    if (localStorage.getItem(key) && !localStorage.getItem(MUSIC_STORAGE_KEY)) {
+                        try {
+                            const old = JSON.parse(localStorage.getItem(key));
+                            if (old && old.albums) {
+                                localStorage.setItem(MUSIC_STORAGE_KEY, JSON.stringify(old));
+                                console.log('✅ Данные музыки перенесены из:', key);
+                                break;
+                            }
+                        } catch (e) {}
+                    }
+                }
+            }
+
+            function loadData() {
+                migrateOldData();
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        const data = JSON.parse(raw);
+                        if (Array.isArray(data.tabs)) {
+                            tabs = data.tabs.map(t => ({
+                                name: String(t.name || 'Вкладка').slice(0, 24),
+                                content: String(t.content || '')
+                            }));
+                            if (tabs.length > MAX_TABS) tabs = tabs.slice(0, MAX_TABS);
+                            activeTabIndex = (typeof data.activeTabIndex === 'number' && data.activeTabIndex >= 0 && data
+                                .activeTabIndex < tabs.length) ? data.activeTabIndex : 0;
+                            navigationHistory = Array.isArray(data.navigationHistory) ?
+                                data.navigationHistory.filter(i => i >= 0 && i < tabs.length).slice(-30) : [];
+                        }
+                    }
+                } catch (e) { tabs = [];
+                    activeTabIndex = -1;
+                    navigationHistory = []; }
+            }
+
+            function saveData(showIndicator = false) {
+                if (activeTabIndex >= 0 && activeTabIndex < tabs.length) {
+                    tabs[activeTabIndex].content = pixelTextarea.value;
+                }
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                        tabs,
+                        activeTabIndex,
+                        navigationHistory: navigationHistory.slice(-30)
+                    }));
+                    if (showIndicator) {
+                        saveStatusEl.innerHTML = '<span class="status-dot" style="background:#8f8;"></span>СОХРАНЕНО';
+                        setTimeout(() => { saveStatusEl.innerHTML =
+                                '<span class="status-dot"></span>СОХРАНЕНО'; }, 600);
+                    }
+                } catch (e) {}
+            }
+
+            function loadMusicData() {
+                migrateOldData();
+                try {
+                    const raw = localStorage.getItem(MUSIC_STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        musicData = parsed;
+                        musicData.albums.forEach(a => {
+                            if (a.id >= nextAlbumId) nextAlbumId = a.id + 1;
+                            if (!a.tracks) a.tracks = [];
+                            a.tracks.forEach(t => {
+                                if (t.id >= nextTrackId) nextTrackId = t.id + 1;
+                                if (t.playCount === undefined) t.playCount = 0;
+                            });
+                        });
+                    }
+                } catch (e) { musicData = { albums: [] }; }
+            }
+
+            function saveMusicData() {
+                try {
+                    localStorage.setItem(MUSIC_STORAGE_KEY, JSON.stringify(musicData));
+                } catch (e) {
+                    alert('⚠ Хранилище переполнено! Удали несколько треков.');
+                }
+            }
+
+            function findTrack(trackId) {
+                for (const album of musicData.albums) {
+                    const track = album.tracks.find(t => t.id === trackId);
+                    if (track) return { album, track };
+                }
+                return null;
+            }
+
+            function stopCurrentAudio() {
+                if (currentAudio) {
+                    currentAudio.pause();
+                    currentAudio.src = '';
+                    currentAudio.load();
+                    currentAudio = null;
+                }
+                currentTrackId = null;
+                currentAlbumId = null;
+                isPlaying = false;
+                updateMiniPlayer();
+                updateTrackHighlight();
+                stopVisualizer();
+            }
+
+            function playTrack(trackId, albumId) {
+                const found = findTrack(trackId);
+                if (!found || !found.track.dataUrl) return;
+
+                if (currentTrackId === trackId && currentAudio) {
+                    if (isPlaying) { currentAudio.pause();
+                        isPlaying = false;
+                        stopVisualizer(); } else { currentAudio.play().catch(() => {});
+                        isPlaying = true;
+                        startVisualizer(); }
+                    updateMiniPlayer();
+                    return;
+                }
+
+                stopCurrentAudio();
+                const audio = new Audio(found.track.dataUrl);
+                audio.loop = false;
+                audio.volume = volumeSlider.value / 100;
+                audio.addEventListener('play', () => { isPlaying = true;
+                    updateMiniPlayer();
+                    startVisualizer(); });
+                audio.addEventListener('pause', () => { isPlaying = false;
+                    updateMiniPlayer();
+                    stopVisualizer(); });
+                audio.addEventListener('ended', () => {
+                    found.track.playCount = (found.track.playCount || 0) + 1;
+                    saveMusicData();
+                    playNextTrack();
+                });
+                audio.addEventListener('error', () => { isPlaying = false;
+                    updateMiniPlayer();
+                    stopVisualizer(); });
+                audio.play().catch(() => {});
+                currentAudio = audio;
+                currentTrackId = trackId;
+                currentAlbumId = albumId;
+                isPlaying = true;
+                found.track.playCount = (found.track.playCount || 0) + 1;
+                saveMusicData();
+                updateMiniPlayer();
+                updateTrackHighlight();
+            }
+
+            function playNextTrack() {
+                if (!currentAlbumId || !currentTrackId) return;
+                const album = musicData.albums.find(a => a.id === currentAlbumId);
+                if (!album || !album.tracks || album.tracks.length === 0) return;
+                const currentIndex = album.tracks.findIndex(t => t.id === currentTrackId);
+                const nextIndex = (currentIndex + 1) % album.tracks.length;
+                const nextTrack = album.tracks[nextIndex];
+                playTrack(nextTrack.id, currentAlbumId);
+            }
+
+            function updateMiniPlayer() {
+                if (currentTrackId && isPlaying) {
+                    const found = findTrack(currentTrackId);
+                    if (found) {
+                        miniTitle.textContent = found.track.title || 'Без назв.';
+                        miniArtist.textContent = found.track.artist || '—';
+                        miniPlayer.classList.add('playing');
+                        miniPlayBtn.textContent = '⏸';
+                        return;
+                    }
+                }
+                if (currentTrackId && !isPlaying) {
+                    const found = findTrack(currentTrackId);
+                    if (found) {
+                        miniTitle.textContent = found.track.title || 'Без назв.';
+                        miniArtist.textContent = found.track.artist || '—';
+                    }
+                    miniPlayer.classList.remove('playing');
+                    miniPlayBtn.textContent = '▶';
+                    return;
+                }
+                miniTitle.textContent = '—';
+                miniArtist.textContent = '—';
+                miniPlayer.classList.remove('playing');
+                miniPlayBtn.textContent = '▶';
+            }
+
+            function updateTrackHighlight() {
+                document.querySelectorAll('.track-item').forEach(el => {
+                    const tid = parseInt(el.dataset.trackId);
+                    el.classList.toggle('playing-track', tid === currentTrackId && isPlaying);
+                });
+            }
+
+            // ─── ВИЗУАЛИЗАТОР ───
+            function createVisualizerBars() {
+                const barCount = 60;
+                visualizerBg.innerHTML = '';
+                for (let i = 0; i < barCount; i++) {
+                    const bar = document.createElement('div');
+                    bar.className = 'visualizer-bar';
+                    bar.style.height = '2px';
+                    visualizerBg.appendChild(bar);
+                }
+            }
+
+            function startVisualizer() {
+                if (visualizerInterval) return;
+                visualizerInterval = setInterval(updateVisualizer, 80);
+            }
+
+            function stopVisualizer() {
+                if (visualizerInterval) {
+                    clearInterval(visualizerInterval);
+                    visualizerInterval = null;
+                }
+                // Опускаем все столбцы
+                const bars = visualizerBg.querySelectorAll('.visualizer-bar');
+                bars.forEach(b => { b.style.height = '2px';
+                    b.classList.remove('active'); });
+            }
+
+            function updateVisualizer() {
+                const bars = visualizerBg.querySelectorAll('.visualizer-bar');
+                if (!bars.length) return;
+                const now = Date.now();
+                if (now - lastVisualizerUpdate < 70) return;
+                lastVisualizerUpdate = now;
+
+                bars.forEach((bar, i) => {
+                    const seed = Math.sin(i * 0.7 + now * 0.005) * 0.5 + 0.5;
+                    const random = Math.random() * 0.6;
+                    let height;
+                    if (isPlaying) {
+                        height = (seed * 0.5 + random * 0.5) * 100 + 4;
+                    } else {
+                        height = random * 20 + 2;
+                    }
+                    bar.style.height = height + 'px';
+                    if (height > 60) bar.classList.add('active');
+                    else bar.classList.remove('active');
+                });
+            }
+
+            // ─── ОТРИСОВКА МУЗЫКИ ───
+            function renderAlbumsList() {
+                let html = '<div class="albums-grid">';
+                musicData.albums.forEach(album => {
+                    const trackCount = album.tracks ? album.tracks.length : 0;
+                    html += `<div class="album-card" onclick="window._openAlbum(${album.id})">
+                <div class="album-icon">💿</div>
+                <div class="album-name">${escapeHtml(album.name)}</div>
+                <div class="album-count">${trackCount} треков</div>
+                <div class="album-delete" onclick="event.stopPropagation();window._deleteAlbum(${album.id})">УДАЛИТЬ</div>
+              </div>`;
+                });
+                html += `<div class="album-card add-new" onclick="window._openCreateAlbum()">
+              <div class="album-icon">➕</div><div class="album-name">СОЗДАТЬ</div></div></div>`;
+                musicModalBody.innerHTML = html;
+            }
+
+            function openAlbumView(albumId) {
+                const album = musicData.albums.find(a => a.id === albumId);
+                if (!album) return;
+                currentViewAlbumId = albumId;
+                albumTracksHeader.innerHTML =
+                    `<span>📀 ${escapeHtml(album.name)}</span><button class="btn btn-cancel" id="btnCloseAlbumTracks" style="font-size:7px;padding:6px 12px;">×</button>`;
+                renderTracksList(album);
+                albumTracksModal.classList.remove('hidden');
+                document.getElementById('btnCloseAlbumTracks').onclick = () => {
+                    albumTracksModal.classList.add('hidden');
+                    currentViewAlbumId = null;
+                };
+            }
+
+            function renderTracksList(album) {
+                let html = `<div class="back-link" onclick="window._openMusicModal()">← НАЗАД К АЛЬБОМАМ</div>`;
+                if (!album.tracks || album.tracks.length === 0) {
+                    html += '<div class="no-tracks">НЕТ ТРЕКОВ</div>';
+                } else {
+                    album.tracks.forEach((track, index) => {
+                        html += `<div class="track-item${currentTrackId===track.id && isPlaying?' playing-track':''}" data-track-id="${track.id}">
+                  <div class="track-number">${String(index+1).padStart(2,'0')}</div>
+                  <div class="track-info" onclick="window._playTrackFromList(${track.id},${album.id})">
+                    <div class="track-title">${escapeHtml(track.title||'Без названия')}</div>
+                    <div class="track-artist">${escapeHtml(track.artist||'Неизвестен')}</div>
+                    <div class="track-play-count">🎧 ${track.playCount||0} раз</div>
+                  </div>
+                  <div class="track-actions">
+                    <button class="track-btn play-btn" onclick="window._playTrackFromList(${track.id},${album.id})">▶</button>
+                    <button class="track-btn" onclick="window._editTrack(${track.id},${album.id})">✎</button>
+                    <button class="track-btn delete-btn" onclick="window._deleteTrack(${track.id},${album.id})">×</button>
+                  </div></div>`;
+                    });
+                }
+                html +=
+                    `<div style="margin-top:14px;text-align:center;"><button class="btn btn-create" onclick="window._openAddTrack(${album.id})" style="font-size:9px;padding:12px 24px;">+ ДОБАВИТЬ MP3</button></div>`;
+                albumTracksBody.innerHTML = html;
+            }
+
+            function openAddTrackForm(albumId) {
+                const album = musicData.albums.find(a => a.id === albumId);
+                if (!album) return;
+                trackEditHeader.innerHTML =
+                    `<span>🎶 НОВЫЙ ТРЕК → ${escapeHtml(album.name)}</span><button class="btn btn-cancel" id="btnCloseTrackEdit" style="font-size:7px;padding:6px 12px;">×</button>`;
+                trackEditBody.innerHTML = `
+              <label class="form-label">НАЗВАНИЕ</label>
+              <input type="text" class="form-input" id="trackTitleInput" placeholder="Название..." maxlength="40">
+              <label class="form-label">ИСПОЛНИТЕЛЬ</label>
+              <input type="text" class="form-input" id="trackArtistInput" placeholder="Исполнитель..." maxlength="40">
+              <div class="file-upload-area" id="fileUploadArea"><span style="font-size:32px;">📁</span><br><span style="font-size:7px;">НАЖМИ ДЛЯ ВЫБОРА MP3</span><br><span style="font-size:5px;color:#555;" id="fileNameHint">Файл не выбран</span></div>
+              <input type="file" class="hidden-file-input" id="hiddenFileInput" accept=".mp3,audio/mpeg,audio/mp3">
+              <div class="modal-buttons">
+                <button class="btn-modal btn-cancel" id="btnCancelTrackEdit">ОТМЕНА</button>
+                <button class="btn-modal btn-confirm" id="btnSaveTrack">СОХРАНИТЬ</button>
+              </div>`;
+                trackEditModal.classList.remove('hidden');
+                trackEditBody.dataset.albumId = albumId;
+                trackEditBody.dataset.editTrackId = '';
+                let selectedFile = null;
+                document.getElementById('fileUploadArea').onclick = () => document.getElementById('hiddenFileInput')
+                    .click();
+                document.getElementById('hiddenFileInput').onchange = (e) => {
+                    if (e.target.files[0]) {
+                        selectedFile = e.target.files[0];
+                        document.getElementById('fileNameHint').textContent = selectedFile.name;
+                        document.getElementById('fileNameHint').style.color = '#8f8';
+                    }
+                };
+                document.getElementById('btnCancelTrackEdit').onclick = () => trackEditModal.classList.add('hidden');
+                document.getElementById('btnCloseTrackEdit').onclick = () => trackEditModal.classList.add('hidden');
+                document.getElementById('btnSaveTrack').onclick = () => {
+                    const title = document.getElementById('trackTitleInput').value.trim() || 'Без названия';
+                    const artist = document.getElementById('trackArtistInput').value.trim() || 'Неизвестен';
+                    if (!selectedFile) { alert('Выбери MP3!'); return; }
+                    const reader = new FileReader();
+                    reader.onload = function(ev) {
+                        const newTrack = { id: nextTrackId++, title, artist, dataUrl: ev.target
+                                .result, playCount: 0 };
+                        if (!album.tracks) album.tracks = [];
+                        album.tracks.push(newTrack);
+                        saveMusicData();
+                        trackEditModal.classList.add('hidden');
+                        renderTracksList(album);
+                        if (album.tracks.length === 1) playTrack(newTrack.id, album.id);
+                    };
+                    reader.readAsDataURL(selectedFile);
+                };
+            }
+
+            function openEditTrackForm(trackId, albumId) {
+                const found = findTrack(trackId);
+                if (!found) return;
+                const { album, track } = found;
+                trackEditHeader.innerHTML =
+                    `<span>✎ РЕДАКТИРОВАТЬ</span><button class="btn btn-cancel" id="btnCloseTrackEdit" style="font-size:7px;padding:6px 12px;">×</button>`;
+                trackEditBody.innerHTML = `
+              <label class="form-label">НАЗВАНИЕ</label>
+              <input type="text" class="form-input" id="trackTitleInput" value="${escapeAttr(track.title||'')}" maxlength="40">
+              <label class="form-label">ИСПОЛНИТЕЛЬ</label>
+              <input type="text" class="form-input" id="trackArtistInput" value="${escapeAttr(track.artist||'')}" maxlength="40">
+              <p style="font-size:6px;color:#555;">Файл уже загружен</p>
+              <div class="modal-buttons">
+                <button class="btn-modal btn-cancel" id="btnCancelTrackEdit">ОТМЕНА</button>
+                <button class="btn-modal btn-confirm" id="btnSaveTrack">СОХРАНИТЬ</button>
+              </div>`;
+                trackEditModal.classList.remove('hidden');
+                trackEditBody.dataset.albumId = album.id;
+                trackEditBody.dataset.editTrackId = trackId;
+                document.getElementById('btnCancelTrackEdit').onclick = () => trackEditModal.classList.add('hidden');
+                document.getElementById('btnCloseTrackEdit').onclick = () => trackEditModal.classList.add('hidden');
+                document.getElementById('btnSaveTrack').onclick = () => {
+                    track.title = document.getElementById('trackTitleInput').value.trim() || 'Без названия';
+                    track.artist = document.getElementById('trackArtistInput').value.trim() || 'Неизвестен';
+                    saveMusicData();
+                    trackEditModal.classList.add('hidden');
+                    renderTracksList(album);
+                    updateMiniPlayer();
+                };
+            }
+
+            function deleteTrack(trackId, albumId) {
+                if (!confirm('Удалить трек?')) return;
+                const album = musicData.albums.find(a => a.id === albumId);
+                if (!album) return;
+                if (currentTrackId === trackId) stopCurrentAudio();
+                album.tracks = album.tracks.filter(t => t.id !== trackId);
+                saveMusicData();
+                renderTracksList(album);
+                updateMiniPlayer();
+            }
+
+            function deleteAlbum(albumId) {
+                if (!confirm('Удалить альбом и ВСЕ треки в нём?')) return;
+                if (currentAlbumId === albumId) stopCurrentAudio();
+                musicData.albums = musicData.albums.filter(a => a.id !== albumId);
+                saveMusicData();
+                renderAlbumsList();
+                updateMiniPlayer();
+            }
+
+            function createAlbum(name) {
+                musicData.albums.push({ id: nextAlbumId++, name: (name.trim() || 'Альбом').slice(0, 30), tracks: [] });
+                saveMusicData();
+                renderAlbumsList();
+            }
+
+            // ─── СТАТИСТИКА ───
+            function renderStats() {
+                const totalLines = tabs.reduce((sum, t) => sum + (t.content || '').split('\n').length, 0);
+                const totalPlayCount = musicData.albums.reduce((sum, a) =>
+                    sum + (a.tracks || []).reduce((s, t) => s + (t.playCount || 0), 0), 0);
+                const totalTracks = musicData.albums.reduce((sum, a) => sum + (a.tracks || []).length, 0);
+                const timeOnSite = Math.floor((Date.now() - siteEnterTime) / 60000);
+
+                let html = '<div class="stat-section"><div class="stat-section-title">📝 ЗАМЕТКИ</div>';
+                html += `<div class="stat-row"><span>Всего вкладок</span><span class="stat-val">${tabs.length}</span></div>`;
+                html +=
+                    `<div class="stat-row"><span>Всего строк</span><span class="stat-val">${totalLines}</span></div>`;
+                tabs.forEach((t, i) => {
+                    const lines = (t.content || '').split('\n').length;
+                    html +=
+                        `<div class="stat-row"><span>  ${escapeHtml(t.name)}</span><span class="stat-val">${lines} стр.</span></div>`;
+                });
+                html += '</div>';
+
+                html += '<div class="stat-section"><div class="stat-section-title">🎵 МУЗЫКА</div>';
+                html +=
+                    `<div class="stat-row"><span>Альбомов</span><span class="stat-val">${musicData.albums.length}</span></div>`;
+                html +=
+                    `<div class="stat-row"><span>Треков всего</span><span class="stat-val">${totalTracks}</span></div>`;
+                html +=
+                    `<div class="stat-row"><span>Прослушиваний всего</span><span class="stat-val">${totalPlayCount}</span></div>`;
+                musicData.albums.forEach(a => {
+                    (a.tracks || []).forEach(t => {
+                        if ((t.playCount || 0) > 0) {
+                            html +=
+                                `<div class="stat-row"><span>  ${escapeHtml(t.title||'—')}</span><span class="stat-val">🎧 ${t.playCount||0}</span></div>`;
+                        }
+                    });
+                });
+                html += '</div>';
+
+                html += '<div class="stat-section"><div class="stat-section-title">⏱ ВРЕМЯ</div>';
+                html +=
+                    `<div class="stat-row"><span>На сайте</span><span class="stat-val">${timeOnSite} мин.</span></div>`;
+                html += '</div>';
+
+                statsBody.innerHTML = html;
+                statsModal.classList.remove('hidden');
+            }
+
+            // ─── ЭКСПОРТ TXT ───
+            function exportCurrentTab() {
+                if (activeTabIndex < 0) { alert('Нет активной вкладки!'); return; }
+                const tab = tabs[activeTabIndex];
+                const blob = new Blob([tab.content || ''], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = (tab.name || 'заметка').replace(/[^a-zA-Zа-яА-Я0-9]/g, '_') + '.txt';
+                a.click();
+                URL.revokeObjectURL(url);
+            }
+
+            // ─── ГЛОБАЛЬНЫЕ ФУНКЦИИ ───
+            window._openAlbum = (id) => openAlbumView(id);
+            window._openCreateAlbum = () => albumCreateModal.classList.remove('hidden');
+            window._deleteAlbum = (id) => deleteAlbum(id);
+            window._playTrackFromList = (trackId, albumId) => playTrack(trackId, albumId);
+            window._editTrack = (trackId, albumId) => openEditTrackForm(trackId, albumId);
+            window._deleteTrack = (trackId, albumId) => deleteTrack(trackId, albumId);
+            window._openAddTrack = (albumId) => openAddTrackForm(albumId);
+            window._openMusicModal = () => {
+                albumTracksModal.classList.add('hidden');
+                currentViewAlbumId = null;
+                musicModal.classList.remove('hidden');
+                renderAlbumsList();
+            };
+
+            function escapeHtml(str) {
+                const div = document.createElement('div');
+                div.textContent = str;
+                return div.innerHTML;
+            }
+
+            function escapeAttr(str) {
+                return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+            }
+
+            // ─── ОБРАБОТЧИКИ МУЗЫКИ ───
+            btnOpenMusic.addEventListener('click', () => { renderAlbumsList();
+                musicModal.classList.remove('hidden'); });
+            btnCloseMusic.addEventListener('click', () => musicModal.classList.add('hidden'));
+            musicModal.addEventListener('click', (e) => { if (e.target === musicModal) musicModal.classList.add(
+                'hidden'); });
+            albumTracksModal.addEventListener('click', (e) => { if (e.target === albumTracksModal) albumTracksModal
+                    .classList.add('hidden'); });
+            trackEditModal.addEventListener('click', (e) => { if (e.target === trackEditModal) trackEditModal.classList
+                    .add('hidden'); });
+            albumCreateModal.addEventListener('click', (e) => { if (e.target === albumCreateModal) albumCreateModal
+                    .classList.add('hidden'); });
+            btnCloseAlbumCreate.addEventListener('click', () => albumCreateModal.classList.add('hidden'));
+            btnConfirmAlbum.addEventListener('click', () => { createAlbum(albumNameInput.value);
+                albumNameInput.value = '';
+                albumCreateModal.classList.add('hidden'); });
+            btnCancelAlbum.addEventListener('click', () => { albumNameInput.value = '';
+                albumCreateModal.classList.add('hidden'); });
+            statsModal.addEventListener('click', (e) => { if (e.target === statsModal) statsModal.classList.add(
+                'hidden'); });
+            btnCloseStats.addEventListener('click', () => statsModal.classList.add('hidden'));
+
+            // Мини-плеер
+            miniPlayBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (currentTrackId) playTrack(currentTrackId, currentAlbumId);
+            });
+            miniNextBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                playNextTrack();
+            });
+            volumeSlider.addEventListener('input', () => {
+                if (currentAudio) currentAudio.volume = volumeSlider.value / 100;
+            });
+            miniPlayer.addEventListener('click', (e) => {
+                if (e.target === miniPlayBtn || e.target === miniNextBtn || e.target === volumeSlider) return;
+                miniPlayBtn.click();
+            });
+
+            // ─── БЛОКНОТ ───
+            function renderTabBar() {
+                tabBar.innerHTML = '';
+                if (tabs.length === 0) { tabBar.innerHTML = '<span class="no-tabs-indicator">НЕТ ВКЛАДОК</span>'; return; }
+                tabs.forEach((tab, index) => {
+                    const tabEl = document.createElement('div');
+                    tabEl.className = 'tab' + (index === activeTabIndex ? ' active' : '');
+                    tabEl.title = tab.name;
+                    const nameSpan = document.createElement('span');
+                    nameSpan.textContent = tab.name;
+                    nameSpan.style.pointerEvents = 'none';
+                    tabEl.appendChild(nameSpan);
+                    const delSpan = document.createElement('span');
+                    delSpan.className = 'tab-delete';
+                    delSpan.textContent = '×';
+                    delSpan.addEventListener('click', (e) => { e.stopPropagation();
+                        deleteTab(index); });
+                    tabEl.appendChild(delSpan);
+                    tabEl.addEventListener('click', () => switchToTab(index));
+                    tabBar.appendChild(tabEl);
+                });
+            }
+
+            function renderContent() {
+                if (activeTabIndex < 0 || tabs.length === 0) {
+                    contentArea.classList.add('empty-state');
+                    emptyState.classList.remove('hidden');
+                    textareaWrapper.classList.add('hidden');
+                    activeTabNameEl.textContent = '—';
+                    pixelTextarea.value = '';
+                } else {
+                    contentArea.classList.remove('empty-state');
+                    emptyState.classList.add('hidden');
+                    textareaWrapper.classList.remove('hidden');
+                    pixelTextarea.value = tabs[activeTabIndex].content;
+                    activeTabNameEl.textContent = '«' + tabs[activeTabIndex].name + '»';
+                    pixelTextarea.focus();
+                }
+                updateStatusBar();
+                updateButtons();
+            }
+
+            function updateStatusBar() {
+                tabCountEl.textContent = tabs.length;
+                activeTabNameEl.textContent = activeTabIndex >= 0 ? '«' + tabs[activeTabIndex].name + '»' : '—';
+                const mins = Math.floor((Date.now() - siteEnterTime) / 60000);
+                timeOnSiteEl.textContent = '⏱ ' + mins + 'м';
+            }
+
+            function updateButtons() {
+                btnCreate.disabled = tabs.length >= MAX_TABS;
+                btnCreate.textContent = tabs.length >= MAX_TABS ? 'ЛИМИТ' : 'СОЗДАТЬ+';
+                btnBack.style.opacity = navigationHistory.length === 0 ? '0.4' : '1';
+            }
+
+            function switchToTab(index, addToHistory = true) {
+                if (index < 0 || index >= tabs.length || index === activeTabIndex) return;
+                if (activeTabIndex >= 0 && activeTabIndex < tabs.length) {
+                    tabs[activeTabIndex].content = pixelTextarea.value;
+                    saveData();
+                }
+                if (addToHistory && activeTabIndex >= 0 && activeTabIndex < tabs.length) {
+                    if (navigationHistory.length === 0 || navigationHistory[navigationHistory.length - 1] !==
+                        activeTabIndex) {
+                        navigationHistory.push(activeTabIndex);
+                        if (navigationHistory.length > 30) navigationHistory.shift();
+                    }
+                }
+                activeTabIndex = index;
+                renderTabBar();
+                renderContent();
+                saveData();
+                updateButtons();
+            }
+
+            function goBack() {
+                if (navigationHistory.length === 0) return;
+                if (activeTabIndex >= 0 && activeTabIndex < tabs.length) {
+                    tabs[activeTabIndex].content = pixelTextarea.value;
+                }
+                const prevIndex = navigationHistory.pop();
+                if (prevIndex >= 0 && prevIndex < tabs.length) {
+                    activeTabIndex = prevIndex;
+                    renderTabBar();
+                    renderContent();
+                    saveData();
+                    updateButtons();
+                }
+            }
+
+            function deleteTab(index) {
+                if (index < 0 || index >= tabs.length) return;
+                if (activeTabIndex >= 0) tabs[activeTabIndex].content = pixelTextarea.value;
+                tabs.splice(index, 1);
+                navigationHistory = navigationHistory.filter(i => i !== index).map(i => i > index ? i - 1 : i).filter(
+                    i => i >= 0);
+                if (tabs.length === 0) { activeTabIndex = -1;
+                    navigationHistory = []; } else if (activeTabIndex >= tabs.length) activeTabIndex = tabs.length -
+                    1;
+                else if (activeTabIndex === index) activeTabIndex = Math.min(index, tabs.length - 1);
+                else if (activeTabIndex > index) activeTabIndex--;
+                if (activeTabIndex < 0 && tabs.length > 0) activeTabIndex = 0;
+                renderTabBar();
+                renderContent();
+                saveData();
+                updateButtons();
+            }
+
+            function onTextareaInput() {
+                if (activeTabIndex >= 0 && activeTabIndex < tabs.length) {
+                    tabs[activeTabIndex].content = pixelTextarea.value;
+                    if (typingFlash._timeout) clearTimeout(typingFlash._timeout);
+                    typingFlash.classList.add('active');
+                    typingFlash._timeout = setTimeout(() => typingFlash.classList.remove('active'), 120);
+                    if (pixelTextarea._glowTimeout) clearTimeout(pixelTextarea._glowTimeout);
+                    pixelTextarea.classList.add('typing-glow');
+                    pixelTextarea._glowTimeout = setTimeout(() => pixelTextarea.classList.remove('typing-glow'), 200);
+                    if (saveTimeout) clearTimeout(saveTimeout);
+                    saveTimeout = setTimeout(() => saveData(true), 400);
+                }
+            }
+
+            btnCreate.addEventListener('click', () => {
+                if (tabs.length >= MAX_TABS) return;
+                const name = prompt('Название вкладки:', 'Вкладка ' + (tabs.length + 1));
+                if (name !== null) {
+                    const trimmed = (name.trim() || 'Вкладка').slice(0, 24);
+                    if (activeTabIndex >= 0) tabs[activeTabIndex].content = pixelTextarea.value;
+                    if (activeTabIndex >= 0 && activeTabIndex < tabs.length) {
+                        if (navigationHistory.length === 0 || navigationHistory[navigationHistory.length - 1] !==
+                            activeTabIndex) navigationHistory.push(activeTabIndex);
+                    }
+                    tabs.push({ name: trimmed, content: '' });
+                    activeTabIndex = tabs.length - 1;
+                    renderTabBar();
+                    renderContent();
+                    saveData();
+                    updateButtons();
+                }
+            });
+            btnBack.addEventListener('click', goBack);
+            btnExport.addEventListener('click', exportCurrentTab);
+            btnStats.addEventListener('click', renderStats);
+            pixelTextarea.addEventListener('input', onTextareaInput);
+            window.addEventListener('beforeunload', () => {
+                if (activeTabIndex >= 0) tabs[activeTabIndex].content = pixelTextarea.value;
+                saveData();
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    [musicModal, albumTracksModal, trackEditModal, albumCreateModal, statsModal].forEach(m => m
+                        .classList.add('hidden'));
+                }
+                if (e.key === 'z' && e.ctrlKey && document.activeElement !== pixelTextarea &&
+                    [...document.querySelectorAll('.modal-overlay')].every(m => m.classList.contains('hidden'))) {
+                    e.preventDefault();
+                    goBack();
+                }
+            });
+
+            // ─── ТАЙМЕР ВРЕМЕНИ НА САЙТЕ ───
+            setInterval(() => {
+                const mins = Math.floor((Date.now() - siteEnterTime) / 60000);
+                timeOnSiteEl.textContent = '⏱ ' + mins + 'м';
+            }, 15000);
+
+            // ─── ИНИЦИАЛИЗАЦИЯ ───
+            createVisualizerBars();
+            loadData();
+            loadMusicData();
+            if (tabs.length === 0) {
+                tabs.push({ name: 'Заметки', content: '' });
+                activeTabIndex = 0;
+                saveData();
+            }
+            if (activeTabIndex < 0 || activeTabIndex >= tabs.length) activeTabIndex = 0;
+            renderTabBar();
+            renderContent();
+            updateButtons();
+            updateMiniPlayer();
+            if (activeTabIndex >= 0 && tabs.length > 0) pixelTextarea.focus();
+
+            // Лёгкая анимация визуализатора даже без музыки
+            setInterval(() => {
+                if (!isPlaying && !visualizerInterval) {
+                    updateVisualizer();
+                }
+            }, 200);
+
+            console.log('🚀 Пиксельный Блокнот PRO готов!');
+            console.log('   📝 Заметки с автосохранением');
+            console.log('   🎵 Альбомы с загрузкой MP3');
+            console.log('   📊 Статистика строк и прослушиваний');
+            console.log('   📄 Экспорт в TXT');
+            console.log('   🎚 Визуализатор на фоне');
+            console.log('   ⏱ Счётчик времени на сайте');
+            console.log('   🔁 Автоперенос данных из старых версий');
+        })();
+    </script>
+</body>
+</html>
